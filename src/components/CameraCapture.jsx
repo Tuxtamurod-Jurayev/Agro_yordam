@@ -303,7 +303,7 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
         <div className="card-muted space-y-3 p-3">
           <div className="relative overflow-hidden rounded-xl border border-line bg-ink">
             <video ref={videoRef} autoPlay playsInline muted className="aspect-video w-full object-cover" />
-            <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-ink/85 via-ink/40 to-transparent p-3 pt-10 sm:flex-row sm:items-center sm:justify-between">
+            <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 pt-10 sm:flex-row sm:items-center sm:justify-between">
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
                 <span className="h-2 w-2 rounded-full bg-[#4ADE80]" />
                 Jonli kamera
@@ -326,7 +326,7 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-dashed border-line-strong bg-stone/60">
+      <div className="overflow-hidden rounded-2xl border border-dashed border-line-strong bg-stone">
         {primaryImage ? (
           <img
             src={primaryImage}

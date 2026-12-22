@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CameraCapture } from '../components/CameraCapture'
 import { useAuth } from '../context/AuthContext'
+import { CROP_PROFILES } from '../engine/agronomyEngine'
 import { analyzePlantImage } from '../services/aiService'
 import { getHealth } from '../services/apiService'
 import { platformService } from '../services/platformService'
@@ -44,6 +45,7 @@ export function ScanPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [recentScans, setRecentScans] = useState([])
+  const [cropKey, setCropKey] = useState(() => window.localStorage.getItem('agro_active_crop') || 'tomato')
   const [health, setHealth] = useState(null)
   const [checkingHealth, setCheckingHealth] = useState(true)
   const [healthError, setHealthError] = useState('')
@@ -179,6 +181,25 @@ export function ScanPage() {
             <Activity className="h-3.5 w-3.5" />
             {checkingHealth ? 'Tekshirilmoqda...' : aiReady ? 'AI tayyor' : 'AI sozlanmagan'}
           </span>
+        </div>
+
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-ink-muted">Ekin turi (Bayesian filtr):</span>
+          <select
+            value={cropKey}
+            onChange={(event) => {
+              setCropKey(event.target.value)
+              window.localStorage.setItem('agro_active_crop', event.target.value)
+            }}
+            aria-label="Ekin turini tanlash"
+            className="rounded-xl border border-line bg-stone px-3 py-1.5 text-xs font-semibold text-ink outline-none focus:border-accent"
+          >
+            {Object.values(CROP_PROFILES).map((item) => (
+              <option key={item.key} value={item.key} className="bg-white text-slate-900">
+                {item.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         <CameraCapture images={images} onImagesChange={setImages} maxImages={MAX_BATCH_IMAGES} />

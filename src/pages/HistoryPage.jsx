@@ -162,7 +162,7 @@ export function HistoryPage() {
                   </p>
                 </div>
               </Link>
-              <div className="flex items-center justify-between border-t border-line bg-paper/60 px-4 py-2.5">
+              <div className="flex items-center justify-between border-t border-line bg-stone px-4 py-2.5">
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted">
                   <Clock3 className="h-3.5 w-3.5" />
                   {formatDateTime(scan.createdAt)}

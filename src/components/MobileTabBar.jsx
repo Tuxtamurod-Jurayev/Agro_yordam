@@ -1,49 +1,50 @@
-import { House, LogIn, ScanLine, ScrollText, UserRound } from 'lucide-react'
+import { CalendarDays, Map, ScanLine, ScrollText, Sprout } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
 
 export function MobileTabBar() {
-  const { user } = useAuth()
+  const leftItems = [
+    { to: '/', label: 'Bugun', icon: Sprout, end: true },
+    { to: '/calendar', label: 'Kalendar', icon: CalendarDays },
+  ]
 
-  const navItems = user
-    ? [
-        { to: '/', label: 'Bosh', icon: House },
-        { to: '/history', label: 'Tarix', icon: ScrollText },
-        { to: '/scan', label: 'Scan', icon: ScanLine, primary: true },
-        { to: '/account', label: 'Profil', icon: UserRound },
-      ]
-    : [
-        { to: '/', label: 'Bosh', icon: House },
-        { to: '/auth', label: 'Kirish', icon: LogIn, primary: true },
-      ]
+  const rightItems = [
+    { to: '/fields', label: 'Dalalar', icon: Map },
+    { to: '/history', label: 'Tarix', icon: ScrollText },
+  ]
+
+  function renderItem(item) {
+    const Icon = item.icon
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.end}
+        className={({ isActive }) =>
+          `flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition ${
+            isActive ? 'text-accent' : 'text-ink-muted hover:text-ink'
+          }`
+        }
+      >
+        <Icon className="h-4 w-4" />
+        <span>{item.label}</span>
+      </NavLink>
+    )
+  }
 
   return (
-    <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-4 pb-3 pt-2 backdrop-blur-md">
-      <nav className="mx-auto flex max-w-md items-center justify-around gap-1">
-        {navItems.map((item) => {
-          const Icon = item.icon
+    <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 px-4 pb-3 pt-1">
+      <nav className="glass-bar mx-auto flex max-w-md items-center justify-between gap-1 rounded-[1.75rem] border px-2 py-1.5 shadow-float">
+        {leftItems.map(renderItem)}
 
-          return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `flex min-w-16 flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] font-medium transition ${
-                  item.primary
-                    ? isActive
-                      ? 'bg-accent text-white'
-                      : 'bg-ink text-white'
-                    : isActive
-                      ? 'bg-stone text-ink'
-                      : 'text-ink-muted hover:text-ink'
-                }`
-              }
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </NavLink>
-          )
-        })}
+        <NavLink
+          to="/scan"
+          aria-label="AI Diagnostika"
+          className="relative -mt-6 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent text-white shadow-float transition hover:bg-accent-hover active:scale-95"
+        >
+          <ScanLine className="h-6 w-6" />
+        </NavLink>
+
+        {rightItems.map(renderItem)}
       </nav>
     </div>
   )

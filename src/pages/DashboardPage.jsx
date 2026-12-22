@@ -31,11 +31,11 @@ import { platformService } from '../services/platformService'
 import { formatDateTime } from '../utils/format'
 
 const tooltipStyle = {
-  background: '#FFFFFF',
-  border: '1px solid #E4E4DF',
+  background: 'var(--surface-solid)',
+  border: '1px solid var(--border)',
   borderRadius: 12,
-  color: '#161618',
-  boxShadow: '0 8px 24px rgba(22,22,24,0.08)',
+  color: 'var(--text)',
+  boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
   fontSize: 12,
 }
 
