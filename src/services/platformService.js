@@ -3,6 +3,7 @@ import {
   createScan,
   createUser,
   deleteMyAccount,
+  deleteScan,
   deleteUser,
   getAnalytics,
   getMe,
@@ -119,6 +120,9 @@ export const platformService = {
   async createScan(session, payload) {
     const data = await createScan(session.token, payload)
     return enrichScan(data.scan)
+  },
+  async deleteScan(session, scanId) {
+    return deleteScan(session.token, scanId)
   },
   async getAnalytics(session) {
     return getAnalytics(session.token)

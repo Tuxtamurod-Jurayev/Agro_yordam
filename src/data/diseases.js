@@ -14,7 +14,7 @@ export const DISEASES = [
     pesticide: 'Profilaktika uchun biofungitsid yoki neem asosidagi yengil vosita.',
     irrigation: "Tuproq namligini 65-75% oralig'ida ushlang, ortiqcha sug'orishdan saqlaning.",
     severity: 'Past',
-    palette: ['#4ade80', '#15803d'],
+    palette: ['#1E6B52', '#4D9B80'],
   },
   {
     key: 'early_blight',
@@ -31,7 +31,7 @@ export const DISEASES = [
     pesticide: 'Mis oksixlorid yoki mankozeb asosidagi vositalar tavsiya qilinadi.',
     irrigation: "Bargga emas, ildiz zonasiga sug'orish. Haftasiga 2-3 marta chuqur sug'orish.",
     severity: "O'rta",
-    palette: ['#f97316', '#7c2d12'],
+    palette: ['#B4532A', '#D9855D'],
   },
   {
     key: 'leaf_spot',
@@ -48,7 +48,7 @@ export const DISEASES = [
     pesticide: 'Bacillus subtilis yoki misli preparatlar.',
     irrigation: "Qisqa, lekin nazoratli sug'orish. Barg namligini minimal darajada saqlang.",
     severity: "O'rta",
-    palette: ['#fb7185', '#881337'],
+    palette: ['#A62C2B', '#CF6463'],
   },
   {
     key: 'rust',
@@ -65,7 +65,7 @@ export const DISEASES = [
     pesticide: 'Triazol yoki strobilurin guruhi preparatlari tavsiya etiladi.',
     irrigation: "Tungi sug'orishdan qoching, ertalab erta soatlarda sug'orish afzal.",
     severity: 'Yuqori',
-    palette: ['#f59e0b', '#92400e'],
+    palette: ['#9A6012', '#CC9647'],
   },
   {
     key: 'powdery_mildew',
@@ -82,7 +82,7 @@ export const DISEASES = [
     pesticide: 'Oltingugurt kukuni, kaliy bikarbonat yoki biofungitsid.',
     irrigation: "Tuproq namligini barqaror saqlang, yuqoridan purkashni kamaytiring.",
     severity: "O'rta",
-    palette: ['#e2e8f0', '#475569'],
+    palette: ['#5B6B7C', '#8F9EAD'],
   },
   {
     key: 'bacterial_blight',
@@ -99,7 +99,7 @@ export const DISEASES = [
     pesticide: "Mis gidroksid va bakteritsid ta'sirli vositalar.",
     irrigation: "Yomg'irlatib sug'orishni cheklang, tomchilatib sug'orish afzal.",
     severity: 'Yuqori',
-    palette: ['#38bdf8', '#0f172a'],
+    palette: ['#0F4C5C', '#3A7D8F'],
   },
 ]
 

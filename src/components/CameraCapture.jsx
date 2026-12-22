@@ -4,7 +4,6 @@ import {
   LoaderCircle,
   RefreshCcw,
   ScanSearch,
-  Smartphone,
   Trash2,
   XCircle,
 } from 'lucide-react'
@@ -16,8 +15,8 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { isNativeApp } from '../services/runtime'
 
-const MAX_DIMENSION = 1600
-const JPEG_QUALITY = 0.86
+const MAX_DIMENSION = 1280
+const JPEG_QUALITY = 0.8
 
 function stopStream(stream) {
   stream?.getTracks().forEach((track) => track.stop())
@@ -41,8 +40,11 @@ async function compressImage(dataUrl) {
   canvas.height = Math.max(1, Math.round(image.height * scale))
 
   const context = canvas.getContext('2d')
-  context.drawImage(image, 0, 0, canvas.width, canvas.height)
+  if (!context) {
+    return dataUrl
+  }
 
+  context.drawImage(image, 0, 0, canvas.width, canvas.height)
   return canvas.toDataURL('image/jpeg', JPEG_QUALITY)
 }
 
@@ -67,13 +69,25 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
   const imageCount = images.length
   const hasReachedLimit = imageCount >= maxImages
   const primaryImage = images[0] ?? ''
-  const compact = isNativeApp
 
   useEffect(() => {
     return () => {
       stopStream(streamRef.current)
     }
   }, [])
+
+  // Video element mounts only after cameraOpen becomes true, so attach the stream here.
+  useEffect(() => {
+    if (!cameraOpen || !videoRef.current || !streamRef.current) {
+      return
+    }
+
+    const videoEl = videoRef.current
+    videoEl.srcObject = streamRef.current
+    videoEl.play().catch(() => {
+      setError("Kamera tasvirini ishga tushirib bo'lmadi.")
+    })
+  }, [cameraOpen])
 
   function applyImages(nextImages) {
     onImagesChange(nextImages.slice(0, maxImages))
@@ -95,7 +109,7 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
 
     try {
       const photo = await NativeCamera.getPhoto({
-        quality: 88,
+        quality: 84,
         allowEditing: false,
         correctOrientation: true,
         resultType: CameraResultType.DataUrl,
@@ -138,6 +152,7 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
     }
 
     try {
+      stopStream(streamRef.current)
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
@@ -148,11 +163,6 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
       streamRef.current = stream
       setCameraOpen(true)
       setError('')
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        await videoRef.current.play()
-      }
     } catch {
       setError('Kameraga ruxsat berilmadi yoki qurilma kamerasi topilmadi.')
     }
@@ -165,7 +175,9 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
   }
 
   async function handleCapture() {
-    if (!videoRef.current) {
+    const videoEl = videoRef.current
+    if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) {
+      setError("Kamera hali tayyor emas. Bir soniya kutib qayta urinib ko'ring.")
       return
     }
 
@@ -175,13 +187,17 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
     }
 
     const canvas = document.createElement('canvas')
-    canvas.width = videoRef.current.videoWidth
-    canvas.height = videoRef.current.videoHeight
+    canvas.width = videoEl.videoWidth
+    canvas.height = videoEl.videoHeight
 
     const context = canvas.getContext('2d')
-    context.drawImage(videoRef.current, 0, 0)
+    if (!context) {
+      setError("Kadrni saqlab bo'lmadi.")
+      return
+    }
 
-    const compressed = await compressImage(canvas.toDataURL('image/jpeg', 0.92))
+    context.drawImage(videoEl, 0, 0)
+    const compressed = await compressImage(canvas.toDataURL('image/jpeg', 0.88))
     applyImages([...images, compressed])
     setError('')
     handleStopCamera()
@@ -218,7 +234,6 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
     } catch (fileError) {
       setError(fileError.message)
     } finally {
-      // Bir xil fayl qayta tanlanganda ham `change` hodisasi ishlashi uchun reset qilamiz.
       event.target.value = ''
     }
   }
@@ -236,13 +251,13 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid w-full gap-3 sm:flex sm:w-auto sm:flex-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <button
             type="button"
             onClick={handleStartCamera}
-            className={compact ? 'native-primary-button w-full sm:w-auto' : 'button-primary w-full justify-center sm:w-auto'}
-            disabled={nativeLoading}
+            className="button-accent flex-1 sm:flex-none"
+            disabled={nativeLoading || hasReachedLimit}
           >
             {nativeLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CameraIcon className="h-4 w-4" />}
             {isNativeApp ? 'Kamera' : 'Kamerani yoqish'}
@@ -254,154 +269,125 @@ export function CameraCapture({ images, onImagesChange, maxImages = 5 }) {
                 ? handleNativeCapture(CameraSource.Photos)
                 : fileInputRef.current?.click()
             }
-            className={compact ? 'native-secondary-button w-full sm:w-auto' : 'button-ghost w-full justify-center sm:w-auto'}
-            disabled={nativeLoading}
+            className="button-secondary flex-1 sm:flex-none"
+            disabled={nativeLoading || hasReachedLimit}
           >
             <ImageUp className="h-4 w-4" />
-            {isNativeApp ? 'Galeriya' : 'Rasmlarni yuklash'}
+            {isNativeApp ? 'Galeriya' : 'Fayl tanlash'}
           </button>
           {imageCount ? (
-            <button
-              type="button"
-              onClick={handleReset}
-              className={compact ? 'native-secondary-button w-full sm:w-auto' : 'button-ghost w-full justify-center sm:w-auto'}
-            >
+            <button type="button" onClick={handleReset} className="button-secondary px-3" aria-label="Tozalash">
               <RefreshCcw className="h-4 w-4" />
-              Tozalash
             </button>
           ) : null}
         </div>
 
-        <div className={`w-full rounded-full px-4 py-2 text-center text-sm sm:w-auto ${
-          compact
-            ? 'border border-[#d7e2ce] bg-white text-[#55654b]'
-            : 'border border-white/10 bg-white/5 text-slate-300'
-        }`}>
-          {imageCount}/{maxImages} rasm tanlandi
-        </div>
+        <span className="badge tabular-nums">
+          {imageCount} / {maxImages} rasm
+        </span>
       </div>
 
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
-        capture={isNativeApp ? undefined : 'environment'}
+        accept="image/jpeg,image/png,image/webp,image/*"
         multiple
         className="hidden"
         onChange={handleFileChange}
       />
 
-      {error ? (
-        <div className={`rounded-3xl px-4 py-3 text-sm ${
-          compact
-            ? 'border border-rose-200 bg-rose-50 text-rose-700'
-            : 'border border-rose-400/30 bg-rose-400/10 text-rose-100'
-        }`}>
-          {error}
-        </div>
-      ) : null}
-
-      {nativeLoading ? (
-        <div className={`rounded-3xl px-4 py-3 text-sm ${
-          compact
-            ? 'border border-[#dce8d1] bg-[#eef5e2] text-[#486038]'
-            : 'border border-emerald-300/20 bg-emerald-300/10 text-emerald-100'
-        }`}>
-          Rasm tayyorlanmoqda...
-        </div>
-      ) : null}
+      {error ? <div className="alert-error">{error}</div> : null}
+      {nativeLoading ? <div className="alert-info">Rasm tayyorlanmoqda...</div> : null}
 
       {cameraOpen ? (
-        <div className="space-y-4 rounded-[2rem] border border-white/10 bg-slate-950/80 p-4">
-          <div className="relative overflow-hidden rounded-[1.75rem] border border-white/10 bg-slate-900">
+        <div className="card-muted space-y-3 p-3">
+          <div className="relative overflow-hidden rounded-xl border border-line bg-ink">
             <video ref={videoRef} autoPlay playsInline muted className="aspect-video w-full object-cover" />
-            <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-slate-950/90 to-transparent px-4 pb-4 pt-12 sm:flex-row sm:items-center sm:justify-between">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-xs text-white">
-                <Smartphone className="h-4 w-4 text-emerald-300" />
-                Kamera jonli rejim
+            <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-ink/85 via-ink/40 to-transparent p-3 pt-10 sm:flex-row sm:items-center sm:justify-between">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+                <span className="h-2 w-2 rounded-full bg-[#4ADE80]" />
+                Jonli kamera
               </span>
-              <div className="grid gap-2 sm:flex">
-                <button
-                  type="button"
-                  onClick={handleStopCamera}
-                  className="button-ghost w-full justify-center sm:w-auto"
-                >
-                  <XCircle className="h-4 w-4" />
-                  Bekor qilish
+              <div className="flex gap-2">
+                <button type="button" onClick={handleStopCamera} className="button-secondary bg-white/95 py-2 text-xs">
+                  <XCircle className="h-3.5 w-3.5" />
+                  Bekor
                 </button>
-                <button
-                  type="button"
-                  onClick={handleCapture}
-                  className="button-primary w-full justify-center sm:w-auto"
-                >
-                  <ScanSearch className="h-4 w-4" />
+                <button type="button" onClick={handleCapture} className="button-accent py-2 text-xs">
+                  <ScanSearch className="h-3.5 w-3.5" />
                   Rasm olish
                 </button>
               </div>
             </div>
           </div>
-          <p className="text-sm text-slate-400">
-            Kamera ochilgach bargni markazga olib kelib, yetarli yorug'likda suratga oling.
+          <p className="text-xs text-ink-muted">
+            Bargni kadr markaziga keltiring va yetarli tabiiy yorug'likda suratga oling.
           </p>
         </div>
       ) : null}
 
-      <div className={`overflow-hidden rounded-[2rem] ${
-        compact ? 'border border-[#dde7d5] bg-white' : 'border border-white/10 bg-white/5'
-      }`}>
+      <div className="overflow-hidden rounded-2xl border border-dashed border-line-strong bg-stone/60">
         {primaryImage ? (
-          <img src={primaryImage} alt="Tanlangan barg rasmi" className="aspect-[4/3] w-full object-cover" />
+          <img
+            src={primaryImage}
+            alt="Tanlangan barg rasmi"
+            className="aspect-[4/3] w-full bg-stone object-cover"
+          />
         ) : (
-          <div className={`flex aspect-[4/3] flex-col items-center justify-center gap-4 p-8 text-center ${
-            compact
-              ? 'bg-[linear-gradient(180deg,#f9f7ef_0%,#edf5df_100%)]'
-              : 'bg-[radial-gradient(circle_at_top,_rgba(52,211,153,0.18),_transparent_40%),linear-gradient(135deg,_rgba(15,23,42,0.95),_rgba(30,41,59,0.82))]'
-          }`}>
-            <div className={`flex h-16 w-16 items-center justify-center rounded-3xl ${
-              compact ? 'bg-[#edf4df]' : 'bg-emerald-300/15 ring-1 ring-emerald-300/30'
-            }`}>
-              <ScanSearch className={`h-7 w-7 ${compact ? 'text-[#6f9540]' : 'text-emerald-200'}`} />
+          <button
+            type="button"
+            onClick={() =>
+              isNativeApp
+                ? handleNativeCapture(CameraSource.Photos)
+                : fileInputRef.current?.click()
+            }
+            className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 p-6 text-center transition hover:bg-stone"
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-accent shadow-subtle">
+              <ScanSearch className="h-5 w-5" />
             </div>
-            <div className="space-y-2">
-              <p className={`font-display text-2xl ${compact ? 'text-[#22311c]' : 'text-white'}`}>
-                {maxImages} tagacha barg rasmini yuklab tahlilni boshlang
+            <div className="space-y-1">
+              <p className="font-display text-base font-semibold text-ink">
+                Barg rasmini yuklang yoki suratga oling
               </p>
-              <p className={`mx-auto max-w-md text-sm ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>
-                Har bir rasm avtomatik siqiladi va ketma-ket AI tahlilidan o'tadi. Native ilovada
-                kamera va galeriya qurilmaning o'z picker'i orqali ochiladi.
+              <p className="mx-auto max-w-sm text-xs leading-5 text-ink-muted">
+                Bir martada {maxImages} tagacha rasm (JPEG, PNG, WEBP). Har bir rasm avtomatik siqiladi.
               </p>
             </div>
-          </div>
+          </button>
         )}
       </div>
 
-      {images.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {images.length > 1 ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {images.map((image, index) => (
-            <div
-              key={`${image.slice(0, 48)}-${index}`}
-              className={`overflow-hidden rounded-[1.5rem] ${
-                compact ? 'border border-[#dce7d1] bg-white' : 'border border-white/10 bg-white/5'
-              }`}
-            >
+            <div key={`${image.slice(0, 48)}-${index}`} className="overflow-hidden rounded-xl border border-line bg-surface">
               <img src={image} alt={`Tanlangan rasm ${index + 1}`} className="aspect-[4/3] w-full object-cover" />
-              <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <span className={`text-sm ${compact ? 'text-[#55654b]' : 'text-slate-300'}`}>Rasm {index + 1}</span>
+              <div className="flex items-center justify-between px-3 py-2">
+                <span className="text-xs font-medium text-ink-secondary">Rasm {index + 1}</span>
                 <button
                   type="button"
                   onClick={() => handleRemoveImage(index)}
-                  className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-3 py-2 text-sm transition sm:w-auto ${
-                    compact
-                      ? 'border border-rose-200 bg-rose-50 text-rose-700'
-                      : 'border border-rose-400/30 bg-rose-400/10 text-rose-100 hover:bg-rose-400/15'
-                  }`}
+                  aria-label={`Rasm ${index + 1} ni olib tashlash`}
+                  className="rounded-lg p-1 text-ink-muted transition hover:bg-[#FBEFEF] hover:text-[#A62C2B]"
                 >
-                  <Trash2 className="h-4 w-4" />
-                  Olib tashlash
+                  <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
           ))}
+        </div>
+      ) : images.length === 1 ? (
+        <div className="flex items-center justify-between rounded-xl border border-line bg-surface px-3.5 py-2.5">
+          <span className="text-xs font-medium text-ink-secondary">Rasm 1 tayyor</span>
+          <button
+            type="button"
+            onClick={() => handleRemoveImage(0)}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A62C2B] hover:underline"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Olib tashlash
+          </button>
         </div>
       ) : null}
     </div>

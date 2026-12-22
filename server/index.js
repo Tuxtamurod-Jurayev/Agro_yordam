@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { createHash, randomUUID } from 'node:crypto'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import bcrypt from 'bcryptjs'
 import cors from 'cors'
@@ -19,7 +20,9 @@ import {
 
 const app = express()
 const port = Number(process.env.PORT || 8787)
-const isDirectRun = process.argv[1] === fileURLToPath(import.meta.url)
+const isDirectRun =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()
 const jwtSecret = process.env.JWT_SECRET || 'agro-yordam-local-secret'
 const plantNetApiKey = process.env.PLANTNET_API_KEY
 const plantNetLanguage = process.env.PLANTNET_LANGUAGE || 'en'
@@ -27,27 +30,78 @@ const plantNetOrgan = process.env.PLANTNET_ORGAN || 'leaf'
 const defaultModel = process.env.PLANTNET_MODEL_LABEL || 'plantnet-diseases'
 const plantNetIdentifyUrl = 'https://my-api.plantnet.org/v2/diseases/identify'
 const openAiVisionApiKey = process.env.OPENAI_API_KEY
-const openAiVisionModel = process.env.OPENAI_VISION_MODEL || 'gpt-5.4-mini'
+const rawOpenAiModel = String(process.env.OPENAI_VISION_MODEL || '').trim()
+const openAiVisionModel = !rawOpenAiModel || rawOpenAiModel === 'gpt-5.4-mini' ? 'gpt-4o-mini' : rawOpenAiModel
 const plantNetTimeoutMs = Number(process.env.PLANTNET_TIMEOUT_MS || 30000)
 const openAiTimeoutMs = Number(process.env.OPENAI_TIMEOUT_MS || 45000)
+const maxImageBytes = 12 * 1024 * 1024
 const aiProviderOrder = String(process.env.AI_PROVIDER_ORDER || 'plantnet,openai')
   .split(',')
   .map((item) => item.trim().toLowerCase())
   .filter((item) => item === 'plantnet' || item === 'openai')
 const openAiClient = openAiVisionApiKey ? new OpenAI({ apiKey: openAiVisionApiKey }) : null
 const supportedAiProviders = ['plantnet', 'openai']
+const rateLimitBuckets = new Map()
 
 app.use(cors())
 app.use(express.json({ limit: '20mb' }))
 
+function createRateLimiter({ windowMs, maxRequests, keyPrefix }) {
+  return (request, response, next) => {
+    const now = Date.now()
+    const clientIp =
+      request.user?.id ||
+      String(request.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+      request.socket?.remoteAddress ||
+      'unknown'
+    const bucketKey = `${keyPrefix}:${clientIp}`
+    const timestamps = (rateLimitBuckets.get(bucketKey) || []).filter((ts) => now - ts < windowMs)
+
+    if (timestamps.length >= maxRequests) {
+      return response.status(429).json({
+        error: "Juda ko'p so'rov yuborildi. Birozdan so'ng qayta urinib ko'ring.",
+        code: 'RATE_LIMITED',
+      })
+    }
+
+    timestamps.push(now)
+    rateLimitBuckets.set(bucketKey, timestamps)
+
+    if (rateLimitBuckets.size > 2000) {
+      for (const [key, list] of rateLimitBuckets.entries()) {
+        if (!list.length || now - list[list.length - 1] >= windowMs) {
+          rateLimitBuckets.delete(key)
+        }
+      }
+    }
+
+    next()
+  }
+}
+
+const analyzeRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 15,
+  keyPrefix: 'analyze',
+})
+
+const authRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 25,
+  keyPrefix: 'auth',
+})
+
 function withTimeout(run, timeoutMs, label) {
+  let timerId
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      reject(new Error(`${label} timeout (${timeoutMs}ms)`))
+    }, timeoutMs)
+  })
+
   return Promise.race([
-    run(),
-    new Promise((_, reject) => {
-      setTimeout(() => {
-        reject(new Error(`${label} timeout (${timeoutMs}ms)`))
-      }, timeoutMs)
-    }),
+    Promise.resolve().then(run).finally(() => clearTimeout(timerId)),
+    timeoutPromise,
   ])
 }
 
@@ -262,8 +316,23 @@ function calculateAverageConfidence(scans) {
 }
 
 async function getAnalyticsSnapshot() {
-  const [usersResult, scansResult] = await Promise.all([
+  const [usersResult, scansMetaResult, recentScansResult] = await Promise.all([
     query('select id, full_name, role, status, created_at, last_login_at from app_users'),
+    query(
+      `
+        select
+          scans.id,
+          scans.user_id,
+          scans.disease_key,
+          scans.disease_name,
+          scans.confidence,
+          scans.analysis_source,
+          scans.model_used,
+          scans.created_at
+        from scans
+        join app_users on app_users.id = scans.user_id
+      `,
+    ),
     query(
       `
         select
@@ -271,20 +340,20 @@ async function getAnalyticsSnapshot() {
           app_users.full_name as user_name
         from scans
         join app_users on app_users.id = scans.user_id
+        order by scans.created_at desc
+        limit 8
       `,
     ),
   ])
 
-  const scans = scansResult.rows
+  const scans = scansMetaResult.rows
   const recentThreshold = new Date()
   recentThreshold.setUTCDate(recentThreshold.getUTCDate() - 30)
   const activeUsers = new Set(
     scans.filter((scan) => asDate(scan.created_at) >= recentThreshold).map((scan) => scan.user_id),
   )
   const topDiseases = buildTopDiseases(scans, 10)
-  const recentScans = [...scans]
-    .sort((left, right) => asDate(right.created_at) - asDate(left.created_at))
-    .slice(0, 8)
+  const recentScans = recentScansResult.rows
   const recentUsers = [...usersResult.rows]
     .sort((left, right) => asDate(right.created_at) - asDate(left.created_at))
     .slice(0, 6)
@@ -499,11 +568,20 @@ function normalizeText(value) {
     .trim()
 }
 
+function isValidImageSrc(value) {
+  if (typeof value !== 'string') {
+    return false
+  }
+
+  const trimmed = value.trim()
+  return /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(trimmed) || /^https?:\/\//i.test(trimmed)
+}
+
 function extractMimeType(imageSrc) {
   const matched = /^data:([^;]+);base64,/i.exec(String(imageSrc || ''))
   const mimeType = matched?.[1]?.toLowerCase()
 
-  if (mimeType === 'image/png' || mimeType === 'image/jpeg') {
+  if (mimeType === 'image/png' || mimeType === 'image/webp' || mimeType === 'image/jpeg') {
     return mimeType
   }
 
@@ -511,6 +589,23 @@ function extractMimeType(imageSrc) {
 }
 
 async function createImageBlob(imageSrc) {
+  const dataUrlMatch = /^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i.exec(String(imageSrc || '').trim())
+
+  if (dataUrlMatch) {
+    const mimeType = dataUrlMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : dataUrlMatch[1].toLowerCase()
+    const imageBuffer = Buffer.from(dataUrlMatch[2], 'base64')
+
+    if (!imageBuffer.length) {
+      throw new Error("Rasm fayli bo'sh.")
+    }
+
+    if (imageBuffer.length > maxImageBytes) {
+      throw new Error('Rasm hajmi juda katta (maksimal 12MB).')
+    }
+
+    return new Blob([imageBuffer], { type: mimeType })
+  }
+
   const imageResponse = await fetch(imageSrc)
 
   if (!imageResponse.ok) {
@@ -520,20 +615,57 @@ async function createImageBlob(imageSrc) {
   const mimeType = extractMimeType(imageSrc)
   const imageBuffer = Buffer.from(await imageResponse.arrayBuffer())
 
+  if (!imageBuffer.length || imageBuffer.length > maxImageBytes) {
+    throw new Error("Rasm hajmi noto'g'ri yoki juda katta.")
+  }
+
   return new Blob([imageBuffer], { type: mimeType })
 }
 
 function mapPlantNetResultToDisease(result) {
   const haystack = normalizeText([result?.name, result?.description, ...(result?.categories ?? [])].join(' '))
   const rules = [
-    ['powdery_mildew', ['powdery mildew', 'powdery', 'mildew', 'oidium']],
+    ['healthy', ['healthy', 'no disease', 'normal leaf', 'disease free', 'sog lom']],
+    ['powdery_mildew', ['powdery mildew', 'powdery', 'mildew', 'oidium', 'downy mildew', 'peronospora']],
     [
       'bacterial_blight',
-      ['bacterial blight', 'bacterial spot', 'bacterial canker', 'xanthomonas', 'pseudomonas', 'erwinia', 'fire blight'],
+      [
+        'bacterial blight',
+        'bacterial spot',
+        'bacterial canker',
+        'bacterial wilt',
+        'xanthomonas',
+        'pseudomonas',
+        'erwinia',
+        'fire blight',
+        'crown gall',
+      ],
     ],
-    ['early_blight', ['early blight', 'alternaria solani']],
-    ['rust', ['rust', 'puccinia', 'tranzschelia', 'uredin', 'melampsora', 'gymnosporangium']],
-    ['leaf_spot', ['leaf spot', 'septoria', 'cercospora', 'anthracnose', 'lesion', 'leaf blotch', 'spot', 'blight']],
+    ['early_blight', ['early blight', 'late blight', 'alternaria', 'phytophthora', 'target spot']],
+    ['rust', ['rust', 'puccinia', 'tranzschelia', 'uredin', 'melampsora', 'gymnosporangium', 'phragmidium']],
+    [
+      'leaf_spot',
+      [
+        'leaf spot',
+        'septoria',
+        'cercospora',
+        'anthracnose',
+        'colletotrichum',
+        'lesion',
+        'leaf blotch',
+        'scab',
+        'venturia',
+        'botrytis',
+        'black rot',
+        'fusarium',
+        'necrosis',
+        'spot',
+        'blight',
+        'mosaic',
+        'leaf curl',
+        'chlorosis',
+      ],
+    ],
   ]
 
   for (const [diseaseKey, keywords] of rules) {
@@ -546,7 +678,7 @@ function mapPlantNetResultToDisease(result) {
 }
 
 function scoreToConfidence(score) {
-  return Math.max(55, Math.min(99, Math.round(Number(score || 0) * 100)))
+  return Math.max(50, Math.min(99, Math.round(Number(score || 0) * 100)))
 }
 
 function buildPlantNetIndicators(results) {
@@ -559,6 +691,11 @@ function buildPlantNetIndicators(results) {
 
 function normalizePlantNetAnalysis(payload) {
   const results = Array.isArray(payload?.results) ? payload.results : []
+
+  if (!results.length) {
+    throw new Error("PlantNet ushbu rasmda barg kasalligi belgisini topa olmadi.")
+  }
+
   const bestMatch = results
     .map((result) => ({
       ...result,
@@ -567,7 +704,8 @@ function normalizePlantNetAnalysis(payload) {
     .find((result) => result.diseaseKey)
 
   if (!bestMatch) {
-    throw new Error("PlantNet natijasini ilovadagi kasallik turlariga moslab bo'lmadi.")
+    const topLabel = results[0]?.description || results[0]?.name || "noma'lum belgi"
+    throw new Error(`PlantNet natijasini (${topLabel}) ilovadagi kasallik turlariga moslab bo'lmadi.`)
   }
 
   const disease = getDiseaseByKey(bestMatch.diseaseKey)
@@ -577,7 +715,7 @@ function normalizePlantNetAnalysis(payload) {
     {
       diseaseKey: bestMatch.diseaseKey,
       confidence: scoreToConfidence(bestMatch.score),
-      summary: `${disease.name} ehtimoli PlantNet disease identification orqali aniqlandi. Eng yaqin moslik: ${
+      summary: `${disease.name} ehtimoli PlantNet orqali aniqlandi. Eng yaqin moslik: ${
         bestMatch.description || bestMatch.name
       }.`,
       indicators: indicators.length ? indicators : ['PlantNet kasallik belgilarini aniqladi'],
@@ -726,24 +864,42 @@ app.get('/api/health', async (_request, response) => {
   try {
     await query('select 1')
     const configuredProviders = getConfiguredAiProviders()
+    const databaseMode = getDatabaseMode()
+    const missingEnv = []
+
+    if (databaseMode !== 'supabase-postgres') {
+      missingEnv.push('SUPABASE_SESSION_POOLER_URL')
+    }
+    if (!configuredProviders.plantnet.enabled) {
+      missingEnv.push('PLANTNET_API_KEY')
+    }
+    if (!configuredProviders.openai.enabled) {
+      missingEnv.push('OPENAI_API_KEY')
+    }
+
+    const aiReady = Boolean(configuredProviders.plantnet.enabled || configuredProviders.openai.enabled)
 
     response.json({
       ok: true,
       api: 'agro-yordam-server',
-      configured: Boolean(plantNetApiKey || openAiVisionApiKey),
-      aiReady: Boolean(plantNetApiKey || openAiVisionApiKey),
+      configured: aiReady,
+      aiReady,
+      aiStatus: aiReady ? 'ready' : 'not_configured',
       aiProvider: getOrderedAiProviders().join('+'),
       aiProviderOrder: getOrderedAiProviders(),
       providers: {
         plantnet: configuredProviders.plantnet.enabled,
         openai: configuredProviders.openai.enabled,
       },
+      missingEnv,
       timeouts: {
         plantnet: plantNetTimeoutMs,
         openai: openAiTimeoutMs,
       },
       model: `${defaultModel} | ${openAiVisionModel}`,
-      database: getDatabaseMode(),
+      openaiModel: openAiVisionModel,
+      database: databaseMode,
+      databaseReady: databaseMode === 'supabase-postgres',
       databaseError: getDatabaseConnectionError(),
       date: new Date().toISOString(),
     })
@@ -755,7 +911,7 @@ app.get('/api/health', async (_request, response) => {
   }
 })
 
-app.post('/api/auth/register', async (request, response) => {
+app.post('/api/auth/register', authRateLimiter, async (request, response) => {
   const payload = normalizeUserPayload(request.body)
 
   if (!payload.name || !payload.email || payload.password.length < 6) {
@@ -793,7 +949,7 @@ app.post('/api/auth/register', async (request, response) => {
   }
 })
 
-app.post('/api/auth/login', async (request, response) => {
+app.post('/api/auth/login', authRateLimiter, async (request, response) => {
   const email = String(request.body?.email || '').trim().toLowerCase()
   const password = String(request.body?.password || '')
 
@@ -1066,6 +1222,8 @@ app.get('/api/users/:id/stats', authMiddleware, async (request, response) => {
 
 app.get('/api/scans', authMiddleware, async (request, response) => {
   const search = sanitizeSearch(request.query.search)
+  const rawLimit = Number(request.query.limit || 60)
+  const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(200, Math.round(rawLimit))) : 60
   const params = []
   const conditions = []
 
@@ -1079,6 +1237,7 @@ app.get('/api/scans', authMiddleware, async (request, response) => {
     conditions.push(`(scans.disease_name ilike $${params.length} or scans.summary ilike $${params.length})`)
   }
 
+  params.push(limit)
   const whereClause = conditions.length ? `where ${conditions.join(' and ')}` : ''
   const result = await query(
     `
@@ -1087,11 +1246,28 @@ app.get('/api/scans', authMiddleware, async (request, response) => {
       join app_users on app_users.id = scans.user_id
       ${whereClause}
       order by scans.created_at desc
+      limit $${params.length}
     `,
     params,
   )
 
   response.json({ scans: result.rows.map(mapScanRow) })
+})
+
+app.delete('/api/scans/:id', authMiddleware, async (request, response) => {
+  const scanId = request.params.id
+  const existing = await query('select id, user_id from scans where id = $1 limit 1', [scanId])
+
+  if (!existing.rowCount) {
+    return response.status(404).json({ error: 'Natija topilmadi.' })
+  }
+
+  if (request.user.role !== 'admin' && existing.rows[0].user_id !== request.user.id) {
+    return response.status(403).json({ error: "Bu natijani o'chirishga ruxsat yo'q." })
+  }
+
+  await query('delete from scans where id = $1', [scanId])
+  return response.json({ ok: true })
 })
 
 app.get('/api/scans/:id', authMiddleware, async (request, response) => {
@@ -1129,9 +1305,15 @@ app.get('/api/scans/:id', authMiddleware, async (request, response) => {
 app.post('/api/scans', authMiddleware, async (request, response) => {
   const { imageSrc, analysis } = request.body || {}
 
-  if (!imageSrc || !analysis?.diseaseKey) {
+  if (!isValidImageSrc(imageSrc) || !analysis?.diseaseKey) {
     return response.status(400).json({ error: "Rasm va AI tahlil ma'lumoti kerak." })
   }
+
+  const disease = getDiseaseByKey(analysis.diseaseKey)
+  const confidence = Math.max(1, Math.min(99, Math.round(Number(analysis.confidence ?? 80))))
+  const indicators = Array.isArray(analysis.indicators)
+    ? analysis.indicators.filter(Boolean).map(String).slice(0, 5)
+    : []
 
   const created = await query(
     `
@@ -1146,13 +1328,13 @@ app.post('/api/scans', authMiddleware, async (request, response) => {
       randomUUID(),
       request.user.id,
       imageSrc,
-      analysis.diseaseKey,
-      analysis.diseaseName,
-      analysis.confidence,
-      analysis.source ?? 'online-ai',
-      analysis.model ?? 'online-ai',
-      analysis.summary ?? '',
-      JSON.stringify(analysis.indicators ?? []),
+      disease.key,
+      disease.name,
+      confidence,
+      String(analysis.source ?? 'online-ai'),
+      String(analysis.model ?? 'online-ai'),
+      String(analysis.summary ?? ''),
+      JSON.stringify(indicators),
     ],
   )
 
@@ -1162,7 +1344,7 @@ app.post('/api/scans', authMiddleware, async (request, response) => {
     scan: {
       ...scan,
       disease: {
-        ...getDiseaseByKey(scan.diseaseKey),
+        ...disease,
       },
     },
   })
@@ -1194,19 +1376,25 @@ app.get('/api/analytics', authMiddleware, async (request, response) => {
   })
 })
 
-app.post('/api/analyze-plant', async (request, response) => {
+app.post('/api/analyze-plant', authMiddleware, analyzeRateLimiter, async (request, response) => {
   const imageSrc = request.body?.imageSrc
 
-  if (!imageSrc || typeof imageSrc !== 'string') {
+  if (!isValidImageSrc(imageSrc)) {
     return response.status(400).json({
-      error: 'imageSrc yuborilishi kerak.',
+      error: "Noto'g'ri rasm formati. JPEG, PNG yoki WEBP rasm yuboring.",
       code: 'INVALID_IMAGE',
     })
   }
 
   try {
     const imageHash = getImageHash(imageSrc)
-    const cached = await getCachedAnalysis(imageHash)
+    let cached = null
+
+    try {
+      cached = await getCachedAnalysis(imageHash)
+    } catch (cacheReadError) {
+      console.warn('Cache o‘qishda xatolik:', cacheReadError instanceof Error ? cacheReadError.message : cacheReadError)
+    }
 
     if (cached) {
       return response.json(cached)
@@ -1239,29 +1427,15 @@ app.post('/api/analyze-plant', async (request, response) => {
       }
     }
 
-    // eslint-disable-next-line no-constant-condition, no-constant-binary-expression
-    if (false && plantNetApiKey) {
-      try {
-        normalized = await identifyDiseaseWithPlantNet(imageSrc)
-      } catch (plantNetError) {
-        providerErrors.push(`PlantNet: ${plantNetError instanceof Error ? plantNetError.message : 'nomaʼlum xatolik'}`)
-      }
-    }
-
-    // eslint-disable-next-line no-constant-condition, no-constant-binary-expression
-    if (false && !normalized && openAiVisionApiKey) {
-      try {
-        normalized = await identifyDiseaseWithOpenAi(imageSrc)
-      } catch (openAiError) {
-        providerErrors.push(`OpenAI: ${openAiError instanceof Error ? openAiError.message : "noma'lum xatolik"}`)
-      }
-    }
-
     if (!normalized) {
       throw new Error(providerErrors.join(' | ') || 'Hech bir AI provider javob qaytarmadi.')
     }
 
-    await upsertCachedAnalysis(imageHash, normalized)
+    try {
+      await upsertCachedAnalysis(imageHash, normalized)
+    } catch (cacheWriteError) {
+      console.warn('Cache yozishda xatolik:', cacheWriteError instanceof Error ? cacheWriteError.message : cacheWriteError)
+    }
 
     return response.json(normalized)
   } catch (error) {
@@ -1276,8 +1450,23 @@ app.post('/api/analyze-plant', async (request, response) => {
 
 app.use((error, _request, response, next) => {
   void next
+
+  if (error?.type === 'entity.too.large') {
+    return response.status(413).json({
+      error: "Yuborilgan rasm hajmi juda katta. Kichikroq rasm tanlang.",
+      code: 'PAYLOAD_TOO_LARGE',
+    })
+  }
+
+  if (error instanceof SyntaxError && error?.status === 400 && 'body' in error) {
+    return response.status(400).json({
+      error: "Noto'g'ri JSON so'rov yuborildi.",
+      code: 'INVALID_JSON',
+    })
+  }
+
   console.error('Unhandled API error:', error)
-  response.status(500).json({
+  return response.status(500).json({
     error: error instanceof Error ? error.message : "Serverda noma'lum xatolik yuz berdi.",
   })
 })

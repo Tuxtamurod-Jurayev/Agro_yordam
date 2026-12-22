@@ -36,8 +36,8 @@ function App() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-100">
-          <div className="glass-panel px-6 py-4">Sahifa yuklanmoqda...</div>
+        <div className="flex min-h-screen items-center justify-center bg-paper text-ink">
+          <div className="card px-5 py-3 text-sm text-ink-secondary">Sahifa yuklanmoqda...</div>
         </div>
       }
     >

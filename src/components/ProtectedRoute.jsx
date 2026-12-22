@@ -10,8 +10,8 @@ export function ProtectedRoute({ children, requireAdmin = false }) {
   if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="glass-panel flex items-center gap-3 px-6 py-4 text-slate-100">
-          <LoaderCircle className="h-5 w-5 animate-spin text-emerald-300" />
+        <div className="card flex items-center gap-3 px-5 py-3.5 text-sm text-ink-secondary">
+          <LoaderCircle className="h-4 w-4 animate-spin text-accent" />
           Sessiya yuklanmoqda...
         </div>
       </div>
@@ -25,14 +25,14 @@ export function ProtectedRoute({ children, requireAdmin = false }) {
   if (requireAdmin && user.role !== 'admin') {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="glass-panel max-w-lg space-y-4 p-8 text-center">
-          <ShieldAlert className="mx-auto h-12 w-12 text-amber-300" />
-          <div className="space-y-2">
-            <h2 className="font-display text-3xl text-white">Bu bo'lim faqat admin uchun</h2>
-            <p className="text-sm text-slate-300">
-              Statistik monitoring panelini ko'rish uchun admin hisobiga kiring.
-            </p>
+        <div className="card max-w-md space-y-3 p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#EED8AE] bg-[#FDF6E9] text-[#9A6012]">
+            <ShieldAlert className="h-5 w-5" />
           </div>
+          <h2 className="font-display text-xl font-semibold text-ink">Bu bo'lim faqat admin uchun</h2>
+          <p className="text-sm leading-6 text-ink-secondary">
+            Statistik monitoring panelini ko'rish uchun admin hisobiga kiring.
+          </p>
         </div>
       </div>
     )
@@ -41,15 +41,14 @@ export function ProtectedRoute({ children, requireAdmin = false }) {
   if (requireAdmin && isNativeApp) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="glass-panel max-w-lg space-y-4 p-8 text-center">
-          <ShieldAlert className="mx-auto h-12 w-12 text-amber-300" />
-          <div className="space-y-2">
-            <h2 className="font-display text-3xl text-white">Admin panel web uchun ochiladi</h2>
-            <p className="text-sm text-slate-300">
-              APK oddiy foydalanuvchilar uchun mo'ljallangan. Admin monitoringni web versiyada
-              ishlating.
-            </p>
+        <div className="card max-w-md space-y-3 p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#EED8AE] bg-[#FDF6E9] text-[#9A6012]">
+            <ShieldAlert className="h-5 w-5" />
           </div>
+          <h2 className="font-display text-xl font-semibold text-ink">Admin panel web uchun ochiladi</h2>
+          <p className="text-sm leading-6 text-ink-secondary">
+            APK oddiy foydalanuvchilar uchun mo'ljallangan. Admin monitoringni web versiyada ishlating.
+          </p>
         </div>
       </div>
     )

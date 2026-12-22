@@ -3,9 +3,9 @@ import {
   ArrowRight,
   Camera,
   ChartNoAxesCombined,
+  CheckCircle2,
   Leaf,
-  Sparkles,
-  Waves,
+  Sprout,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
@@ -13,47 +13,46 @@ import { useAuth } from '../context/AuthContext'
 import { DISEASES } from '../data/diseases'
 import { platformService } from '../services/platformService'
 import { isNativeApp } from '../services/runtime'
+import { severityBadgeClass } from '../utils/format'
 
 const features = [
   {
-    title: 'Kamera orqali tez skan',
-    description:
-      "Barg rasmini olish yoki yuklash orqali bir necha soniyada ehtimoliy kasallikni ko'ring.",
+    title: 'Tezkor barg tahlili',
+    description: 'Kamera yoki galereyadan rasm yuklab, bir necha soniyada ehtimoliy tashxis oling.',
     icon: Camera,
   },
   {
-    title: 'AI tavsiyalari',
-    description:
-      "Kasallik sababi, davolash, profilaktika va sug'orish rejasi bir oynada jamlangan.",
-    icon: Sparkles,
+    title: 'Amaliy agro-tavsiya',
+    description: "Kasallik sababi, davolash, pestitsid, o'g'it va sug'orish rejasi aniq ko'rinishda.",
+    icon: Leaf,
   },
   {
-    title: 'Admin monitoring',
-    description:
-      "Kunlik, oylik va eng ko'p uchrayotgan kasalliklar bo'yicha real dashboard tayyor.",
+    title: 'Monitoring va tarix',
+    description: "Barcha scan natijalari saqlanadi, admin panelda statistika va dinamika yuritiladi.",
     icon: ChartNoAxesCombined,
   },
 ]
 
 const steps = [
-  "Kirish qiling yoki yangi account yarating",
-  "Kamera orqali barg rasmini oling yoki galeriyadan tanlang",
-  "AI natijasini ko'ring va tavsiyalarni qo'llang",
-  "Admin panelda umumiy ko'rsatkichlarni kuzating",
+  'Hisobga kiring yoki yangi akkaunt yarating',
+  'Barg rasmini kamera yoki galereyadan yuklang',
+  'AI natijasi va davolash rejasini oling',
+  'Tarix va statistikani kuzatib boring',
 ]
 
 export function HomePage() {
   const { session, user } = useAuth()
   const [analytics, setAnalytics] = useState(null)
-  const MotionDiv = motion.div
+  const MotionSection = motion.section
 
   useEffect(() => {
     if (!session) {
       return
     }
-    platformService.getAnalytics(session).then(setAnalytics).catch(() => {
-      setAnalytics(null)
-    })
+    platformService
+      .getAnalytics(session)
+      .then(setAnalytics)
+      .catch(() => setAnalytics(null))
   }, [session])
 
   if (user?.role === 'admin') {
@@ -62,91 +61,85 @@ export function HomePage() {
 
   if (isNativeApp) {
     return (
-      <div className="native-page">
-        <section className="native-card overflow-hidden p-5">
+      <div className="space-y-4">
+        <section className="card p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-3xl bg-[#e0eccb]">
-              <Leaf className="h-6 w-6 text-[#55703d]" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-white">
+              <Sprout className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs uppercase tracking-[0.24em] text-[#7e8d73]">Plant care</p>
-              <h1 className="font-display text-2xl text-[#203019]">Bargni skan qiling</h1>
+              <p className="label-eyebrow">Smart Diagnostics</p>
+              <h1 className="font-display text-lg font-semibold text-ink">Barg kasalligini aniqlang</h1>
             </div>
           </div>
 
-          <div className="mt-5 rounded-[1.75rem] bg-[linear-gradient(135deg,#7ba04b_0%,#4f7a43_52%,#38553d_100%)] p-5 shadow-[0_20px_36px_rgba(79,122,67,0.24)]">
-            <p className="max-w-xs text-sm leading-7 text-white">
-              Kamera yoki galeriya orqali barg rasmini yuboring, AI ehtimoliy kasallik va amaliy
-              tavsiyalarni qaytarsin.
-            </p>
-            <div className="mt-4 grid gap-3">
-              <Link to={user ? '/scan' : '/auth'} className="native-secondary-button w-full border-white/30 bg-white text-[#294020]">
-                <Camera className="h-4 w-4" />
-                {user ? 'Scan boshlash' : 'Kirish va boshlash'}
-              </Link>
-              <Link to="/history" className="native-chip w-full justify-center border-white/20 bg-white/10 py-3 text-white">
-                Oxirgi natijalar
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
+          <p className="mt-4 text-sm leading-6 text-ink-secondary">
+            Barg rasmini yuboring — PlantNet va OpenAI asosidagi tizim ehtimoliy kasallik va parvarish
+            tavsiyalarini ko'rsatadi.
+          </p>
+
+          <div className="mt-5 grid gap-2.5">
+            <Link to={user ? '/scan' : '/auth'} className="button-accent w-full">
+              <Camera className="h-4 w-4" />
+              {user ? 'Scan boshlash' : 'Kirish va boshlash'}
+            </Link>
+            <Link to="/history" className="button-secondary w-full">
+              Scan tarixi
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-3">
+          <div className="mt-5 grid grid-cols-3 gap-2.5 border-t border-line pt-4">
             {[
-              { label: 'Scan', value: analytics?.totals.totalScans ?? 0 },
-              { label: 'Ishonch', value: `${analytics?.totals.avgConfidence ?? 0}%` },
-              { label: 'Faol', value: analytics?.totals.activeUsers ?? 0 },
+              { label: 'Scan', value: analytics?.totals?.totalScans ?? 0 },
+              { label: 'Ishonch', value: `${analytics?.totals?.avgConfidence ?? 0}%` },
+              { label: 'Kutubxona', value: DISEASES.length },
             ].map((item) => (
-              <div key={item.label} className="native-muted-card px-3 py-4 text-center">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-[#7f8f73]">{item.label}</p>
-                <p className="mt-2 font-display text-2xl text-[#22311c]">{item.value}</p>
+              <div key={item.label} className="rounded-xl bg-stone px-3 py-3 text-center">
+                <p className="text-[11px] font-medium text-ink-muted">{item.label}</p>
+                <p className="mt-1 font-display text-lg font-semibold tabular-nums text-ink">
+                  {item.value}
+                </p>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="grid gap-3">
-          {features
-            .filter((feature) => feature.title !== 'Admin monitoring')
-            .map((feature) => {
+        <section className="card divide-y divide-line overflow-hidden">
+          {features.slice(0, 2).map((feature) => {
             const Icon = feature.icon
-
             return (
-              <div key={feature.title} className="native-card flex items-start gap-4 p-4">
-                <div className="flex h-12 w-12 items-center justify-center rounded-3xl bg-[#edf4df]">
-                  <Icon className="h-5 w-5 text-[#648840]" />
+              <div key={feature.title} className="flex items-start gap-3.5 p-4">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-stone text-accent">
+                  <Icon className="h-4 w-4" />
                 </div>
                 <div>
-                  <h2 className="font-display text-xl text-[#22311c]">{feature.title}</h2>
-                  <p className="mt-2 text-sm leading-6 text-[#58684d]">{feature.description}</p>
+                  <h2 className="font-display text-sm font-semibold text-ink">{feature.title}</h2>
+                  <p className="mt-1 text-xs leading-5 text-ink-secondary">{feature.description}</p>
                 </div>
               </div>
             )
-            })}
+          })}
         </section>
 
-        <section className="native-card p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs uppercase tracking-[0.24em] text-[#7f8f73]">Kutubxona</p>
-              <h2 className="mt-1 font-display text-2xl text-[#22311c]">Ko'p uchraydigan kasalliklar</h2>
-            </div>
-            <Sparkles className="h-5 w-5 text-[#90ab4f]" />
+        <section className="card p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-semibold text-ink">Kasallik kutubxonasi</h2>
+            <span className="badge">{DISEASES.length} tur</span>
           </div>
-          <div className="mt-4 grid gap-3">
-            {DISEASES.slice(0, 3).map((disease) => (
-              <div
-                key={disease.key}
-                className="native-muted-card p-4"
-              >
-                <div
-                  className="h-2 rounded-full"
-                  style={{
-                    background: `linear-gradient(90deg, ${disease.palette[0]}, ${disease.palette[1]})`,
-                  }}
-                />
-                <h3 className="mt-3 font-display text-xl text-[#24341f]">{disease.name}</h3>
-                <p className="mt-2 text-sm leading-6 text-[#58684d]">{disease.description}</p>
+          <div className="mt-3.5 grid gap-2.5">
+            {DISEASES.slice(0, 4).map((disease) => (
+              <div key={disease.key} className="rounded-xl border border-line bg-paper p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: disease.palette[0] }} />
+                    <h3 className="text-sm font-semibold text-ink">{disease.name}</h3>
+                  </div>
+                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${severityBadgeClass(disease.severity)}`}>
+                    {disease.severity}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-5 text-ink-secondary">{disease.description}</p>
               </div>
             ))}
           </div>
@@ -156,162 +149,122 @@ export function HomePage() {
   }
 
   return (
-    <div className="space-y-10 pb-8">
-      <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-        <MotionDiv
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55 }}
-          className="glass-panel relative overflow-hidden p-8 sm:p-10"
-        >
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-300 via-cyan-300 to-amber-200" />
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-4 py-2 text-xs uppercase tracking-[0.24em] text-emerald-100">
-            <Leaf className="h-4 w-4" />
-            Qishloq xo'jaligi uchun aqlli monitoring
+    <div className="space-y-8 pb-6">
+      <MotionSection
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="card p-7 sm:p-10"
+      >
+        <div className="grid gap-10 lg:grid-cols-[1.35fr_0.65fr] lg:items-center">
+          <div className="space-y-6">
+            <span className="badge-accent">
+              <Sprout className="h-3.5 w-3.5" />
+              O'simlik kasalliklari monitoringi
+            </span>
+
+            <div className="space-y-4">
+              <h1 className="font-display text-3xl font-bold leading-[1.12] tracking-tight text-ink sm:text-5xl">
+                Barg kasalliklarini aniq va sodda usulda aniqlang
+              </h1>
+              <p className="max-w-2xl text-base leading-7 text-ink-secondary">
+                Agro Yordam barg rasmlarini AI orqali tahlil qiladi, davolash va parvarish rejalarini
+                taqdim etadi hamda barcha natijalarni yagona monitoring panelida jamlaydi.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <Link to={user ? '/scan' : '/auth'} className="button-accent px-5 py-3">
+                <Camera className="h-4 w-4" />
+                {user ? 'Skan qilishni boshlash' : 'Kirish va boshlash'}
+              </Link>
+              <Link to="/history" className="button-secondary px-5 py-3">
+                Scan tarixi
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
 
-          <div className="max-w-3xl space-y-6">
-            <h1 className="font-display text-3xl leading-tight text-white sm:text-5xl lg:text-6xl">
-              O'simlik kasalliklarini aniqlash va monitoringni bir joyda boshqaring
-            </h1>
-            <p className="max-w-2xl text-base leading-8 text-slate-300 sm:text-lg">
-              Agro Yordam barg rasmlarini tahlil qilib, ehtimoliy kasallikni aniqlaydi, davolash
-              bo'yicha tavsiya beradi va admin uchun markazlashgan analytics panelini tayyor
-              holatda ko'rsatadi.
-            </p>
-          </div>
-
-          <div className="mt-8 grid gap-3 sm:flex sm:flex-wrap">
-            <Link to={user ? '/scan' : '/auth'} className="button-primary w-full justify-center sm:w-auto">
-              <Camera className="h-4 w-4" />
-              {user ? "Skan qilishni boshlash" : 'Kirish va boshlash'}
-            </Link>
-            <Link to="/history" className="button-ghost w-full justify-center sm:w-auto">
-              Oxirgi natijalarni ko'rish
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          <div className="mt-10 grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
             {[
-              { label: 'Jami scan', value: analytics?.totals.totalScans ?? 0 },
-              { label: "O'rtacha ishonch", value: `${analytics?.totals.avgConfidence ?? 0}%` },
-              { label: 'Faol foydalanuvchi', value: analytics?.totals.activeUsers ?? 0 },
+              { label: 'Jami scanlar', value: analytics?.totals?.totalScans ?? 0, hint: 'Saqlangan tahlillar' },
+              { label: "O'rtacha ishonch", value: `${analytics?.totals?.avgConfidence ?? 0}%`, hint: 'AI aniqlik darajasi' },
+              { label: 'Kasallik bazasi', value: `${DISEASES.length} tur`, hint: 'Tavsiyalar bilan' },
             ].map((item) => (
-              <div key={item.label} className="rounded-[1.75rem] border border-white/10 bg-white/5 p-4">
-                <p className="text-sm text-slate-400">{item.label}</p>
-                <p className="mt-2 font-display text-3xl text-white">{item.value}</p>
-              </div>
-            ))}
-          </div>
-        </MotionDiv>
-
-        <MotionDiv initial={{ opacity: 0, y: 32 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }} className="space-y-6">
-          <div className="glass-panel overflow-hidden p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm uppercase tracking-[0.24em] text-slate-400">Production flow</p>
-                <h2 className="mt-2 font-display text-3xl text-white">Real account va analytics tayyor</h2>
-              </div>
-              <ChartNoAxesCombined className="h-10 w-10 text-emerald-300" />
-            </div>
-            <div className="mt-6 space-y-4">
-              <div className="rounded-[1.5rem] border border-white/10 bg-white/5 p-4">
-                <p className="text-sm text-slate-400">Admin imkoniyatlari</p>
-                <p className="mt-2 font-medium text-white">Userlarni ko'rish, qidirish va CRUD qilish</p>
-                <p className="text-sm text-slate-300">Har bir foydalanuvchi bo'yicha scan statistikasi va monitoring</p>
-              </div>
-              <div className="rounded-[1.5rem] border border-white/10 bg-white/5 p-4">
-                <p className="text-sm text-slate-400">Foydalanuvchi imkoniyatlari</p>
-                <p className="mt-2 font-medium text-white">Shaxsiy account va scan tarixini boshqarish</p>
-                <p className="text-sm text-slate-300">Profil CRUD, parol yangilash va statistika ko'rish</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-panel p-6">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-cyan-300/10 p-3">
-                <Waves className="h-6 w-6 text-cyan-200" />
-              </div>
-              <div>
-                <p className="text-sm uppercase tracking-[0.24em] text-slate-400">Local mode</p>
-                <p className="font-display text-2xl text-white">
-                  Supabase Postgres va AI bilan tayyor backend
-                </p>
-              </div>
-            </div>
-            <p className="mt-4 text-sm leading-7 text-slate-300">
-              Tizim real server API orqali ishlaydi. PlantNet Diseases API primary provider,
-              OpenAI Vision API esa secondary provider sifatida scan jarayonini davom ettiradi.
-            </p>
-          </div>
-        </MotionDiv>
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-3">
-        {features.map((feature, index) => {
-          const Icon = feature.icon
-
-          return (
-            <MotionDiv
-              key={feature.title}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.12 + index * 0.08 }}
-              className="glass-panel p-6"
-            >
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
-                <Icon className="h-6 w-6 text-emerald-200" />
-              </div>
-              <h3 className="font-display text-2xl text-white">{feature.title}</h3>
-              <p className="mt-3 text-sm leading-7 text-slate-300">{feature.description}</p>
-            </MotionDiv>
-          )
-        })}
-      </section>
-
-      <section className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="glass-panel p-6 sm:p-8">
-          <p className="text-sm uppercase tracking-[0.24em] text-slate-400">Jarayon</p>
-          <h2 className="mt-3 font-display text-3xl text-white">4 bosqichli ish jarayoni</h2>
-          <div className="mt-6 space-y-4">
-            {steps.map((step, index) => (
-              <div
-                key={step}
-                className="flex items-start gap-4 rounded-[1.5rem] border border-white/10 bg-white/5 p-4"
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-300/10 font-display text-lg text-emerald-100">
-                  {index + 1}
-                </div>
-                <p className="pt-2 text-sm leading-7 text-slate-200">{step}</p>
+              <div key={item.label} className="rounded-xl border border-line bg-paper px-5 py-4">
+                <p className="text-xs font-medium text-ink-muted">{item.label}</p>
+                <p className="mt-1 font-display text-2xl font-bold tabular-nums text-ink">{item.value}</p>
+                <p className="mt-0.5 text-xs text-ink-muted">{item.hint}</p>
               </div>
             ))}
           </div>
         </div>
+      </MotionSection>
 
-        <div className="glass-panel p-6 sm:p-8">
-          <p className="text-sm uppercase tracking-[0.24em] text-slate-400">Kasallik kutubxonasi</p>
-          <h2 className="mt-3 font-display text-3xl text-white">
-            Asosiy kasalliklar va profilaktika yo'nalishlari
-          </h2>
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            {DISEASES.slice(0, 4).map((disease) => (
-              <div
-                key={disease.key}
-                className="rounded-[1.75rem] border border-white/10 bg-white/5 p-5"
-              >
-                <div
-                  className="h-2 rounded-full"
-                  style={{
-                    background: `linear-gradient(90deg, ${disease.palette[0]}, ${disease.palette[1]})`,
-                  }}
-                />
-                <h3 className="mt-4 font-display text-2xl text-white">{disease.name}</h3>
-                <p className="mt-2 text-sm leading-7 text-slate-300">{disease.description}</p>
-                <p className="mt-4 text-xs uppercase tracking-[0.22em] text-slate-400">
-                  Xavf: {disease.severity}
-                </p>
+      <section className="grid gap-4 md:grid-cols-3">
+        {features.map((feature, index) => {
+          const Icon = feature.icon
+          return (
+            <motion.div
+              key={feature.title}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.05 * index }}
+              className="card p-6"
+            >
+              <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-stone text-accent">
+                <Icon className="h-5 w-5" />
+              </div>
+              <h2 className="font-display text-lg font-semibold text-ink">{feature.title}</h2>
+              <p className="mt-2 text-sm leading-6 text-ink-secondary">{feature.description}</p>
+            </motion.div>
+          )
+        })}
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+        <div className="card p-6 sm:p-7">
+          <p className="label-eyebrow">Jarayon</p>
+          <h2 className="mt-2 font-display text-xl font-semibold text-ink">Qanday ishlaydi</h2>
+          <div className="mt-5 divide-y divide-line">
+            {steps.map((step, index) => (
+              <div key={step} className="flex items-start gap-3.5 py-3.5 first:pt-0 last:pb-0">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-stone font-display text-xs font-semibold tabular-nums text-ink">
+                  {index + 1}
+                </span>
+                <p className="pt-0.5 text-sm leading-6 text-ink-secondary">{step}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 flex items-center gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-xs text-ink-secondary">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" />
+            PlantNet primary, OpenAI Vision secondary provider sifatida ishlaydi.
+          </div>
+        </div>
+
+        <div className="card p-6 sm:p-7">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="label-eyebrow">Kutubxona</p>
+              <h2 className="mt-2 font-display text-xl font-semibold text-ink">Aniqlanadigan kasalliklar</h2>
+            </div>
+            <span className="badge">{DISEASES.length} ta toifa</span>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {DISEASES.map((disease) => (
+              <div key={disease.key} className="rounded-xl border border-line bg-paper p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: disease.palette[0] }} />
+                    <h3 className="text-sm font-semibold text-ink">{disease.name}</h3>
+                  </div>
+                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${severityBadgeClass(disease.severity)}`}>
+                    {disease.severity}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-5 text-ink-secondary">{disease.description}</p>
               </div>
             ))}
           </div>

@@ -1,6 +1,7 @@
 import { AlertTriangle, KeyRound, LoaderCircle, Save, Trash2, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ConfirmModal } from '../components/ConfirmModal'
 import { useAuth } from '../context/AuthContext'
 import { isNativeApp } from '../services/runtime'
 
@@ -15,15 +16,13 @@ const profileDefaults = {
 export function AccountPage() {
   const { session, user, refreshSession, updateProfile, updatePassword, deleteAccount } = useAuth()
   const [profileForm, setProfileForm] = useState(profileDefaults)
-  const [passwordForm, setPasswordForm] = useState({
-    currentPassword: '',
-    nextPassword: '',
-  })
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', nextPassword: '' })
   const [stats, setStats] = useState(null)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
+  const [profileFeedback, setProfileFeedback] = useState({ error: '', message: '' })
+  const [passwordFeedback, setPasswordFeedback] = useState({ error: '', message: '' })
   const [savingProfile, setSavingProfile] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const navigate = useNavigate()
   const compact = isNativeApp
@@ -42,16 +41,15 @@ export function AccountPage() {
   async function handleProfileSave(event) {
     event.preventDefault()
     setSavingProfile(true)
-    setError('')
-    setMessage('')
+    setProfileFeedback({ error: '', message: '' })
 
     try {
       await updateProfile(profileForm)
       const nextSession = await refreshSession()
       setStats(nextSession?.stats ?? null)
-      setMessage('Profil muvaffaqiyatli yangilandi.')
+      setProfileFeedback({ error: '', message: 'Profil muvaffaqiyatli yangilandi.' })
     } catch (submitError) {
-      setError(submitError.message)
+      setProfileFeedback({ error: submitError.message, message: '' })
     } finally {
       setSavingProfile(false)
     }
@@ -60,132 +58,116 @@ export function AccountPage() {
   async function handlePasswordSave(event) {
     event.preventDefault()
     setSavingPassword(true)
-    setError('')
-    setMessage('')
+    setPasswordFeedback({ error: '', message: '' })
 
     try {
       await updatePassword(passwordForm)
-      setPasswordForm({
-        currentPassword: '',
-        nextPassword: '',
-      })
-      setMessage("Parol muvaffaqiyatli yangilandi.")
+      setPasswordForm({ currentPassword: '', nextPassword: '' })
+      setPasswordFeedback({ error: '', message: 'Parol muvaffaqiyatli yangilandi.' })
     } catch (submitError) {
-      setError(submitError.message)
+      setPasswordFeedback({ error: submitError.message, message: '' })
     } finally {
       setSavingPassword(false)
     }
   }
 
   async function handleDeleteAccount() {
-    const confirmed = window.confirm(
-      "Hisobingiz va unga tegishli barcha scanlar o'chiriladi. Davom etasizmi?",
-    )
-
-    if (!confirmed) {
-      return
-    }
-
     setDeleting(true)
-    setError('')
+    setProfileFeedback({ error: '', message: '' })
 
     try {
       await deleteAccount()
       navigate('/auth', { replace: true })
     } catch (submitError) {
-      setError(submitError.message)
+      setProfileFeedback({ error: submitError.message, message: '' })
       setDeleting(false)
+      setConfirmOpen(false)
     }
   }
 
   return (
-    <div className={compact ? 'space-y-4 pb-4' : 'grid gap-6 xl:grid-cols-[0.9fr_1.1fr]'}>
-      <section className="space-y-6">
-        <div className={compact ? 'native-card p-5' : 'glass-panel p-6 sm:p-8'}>
-          <div className="flex items-start gap-4">
-            <div className="rounded-3xl bg-emerald-300/10 p-3">
-              <UserRound className="h-6 w-6 text-emerald-200" />
+    <div className={compact ? 'space-y-4' : 'grid gap-6 xl:grid-cols-[1.05fr_0.95fr] xl:items-start'}>
+      <ConfirmModal
+        open={confirmOpen}
+        title="Hisobni o'chirish"
+        description="Hisobingiz va unga tegishli barcha scan natijalari butunlay o'chiriladi. Bu amalni ortga qaytarib bo'lmaydi."
+        confirmLabel="Hisobni o'chirish"
+        loading={deleting}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={handleDeleteAccount}
+      />
+
+      <section className="space-y-5">
+        <div className="card p-5 sm:p-7">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-stone text-accent">
+              <UserRound className="h-5 w-5" />
             </div>
             <div>
-              <p className={`text-sm uppercase tracking-[0.24em] ${compact ? 'text-[#7f8f73]' : 'text-slate-400'}`}>Account</p>
-              <h1 className={`mt-2 font-display ${compact ? 'text-2xl text-[#22311c]' : 'text-3xl text-white sm:text-4xl'}`}>
+              <p className="label-eyebrow">Akkaunt</p>
+              <h1 className="mt-1 font-display text-2xl font-bold tracking-tight text-ink">
                 Profil boshqaruvi
               </h1>
-              <p className={`mt-3 text-sm leading-7 ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>
-                Ism, email va xo'jalik ma'lumotlarini yangilashingiz mumkin.
+              <p className="mt-1 text-sm text-ink-secondary">
+                Ism, email va xo'jalik ma'lumotlarini tahrirlang.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleProfileSave} className="mt-8 grid gap-4 md:grid-cols-2">
-            <label className="space-y-2 md:col-span-1">
-              <span className={`text-sm ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>To'liq ism</span>
+          <form onSubmit={handleProfileSave} className="mt-6 grid gap-4 md:grid-cols-2">
+            <label className="space-y-1.5">
+              <span className="text-xs font-medium text-ink-secondary">To'liq ism</span>
               <input
-                className={compact ? 'native-input' : 'input-field'}
+                className="input-field"
                 value={profileForm.name}
-                onChange={(event) =>
-                  setProfileForm((current) => ({ ...current, name: event.target.value }))
-                }
+                onChange={(event) => setProfileForm((current) => ({ ...current, name: event.target.value }))}
                 required
               />
             </label>
-            <label className="space-y-2 md:col-span-1">
-              <span className={`text-sm ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>Email</span>
+            <label className="space-y-1.5">
+              <span className="text-xs font-medium text-ink-secondary">Email</span>
               <input
-                className={compact ? 'native-input' : 'input-field'}
+                className="input-field"
                 type="email"
                 value={profileForm.email}
-                onChange={(event) =>
-                  setProfileForm((current) => ({ ...current, email: event.target.value }))
-                }
+                onChange={(event) => setProfileForm((current) => ({ ...current, email: event.target.value }))}
                 required
               />
             </label>
-            <label className="space-y-2 md:col-span-1">
-              <span className={`text-sm ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>Telefon</span>
+            <label className="space-y-1.5">
+              <span className="text-xs font-medium text-ink-secondary">Telefon</span>
               <input
-                className={compact ? 'native-input' : 'input-field'}
+                className="input-field"
                 value={profileForm.phone}
-                onChange={(event) =>
-                  setProfileForm((current) => ({ ...current, phone: event.target.value }))
-                }
+                onChange={(event) => setProfileForm((current) => ({ ...current, phone: event.target.value }))}
               />
             </label>
-            <label className="space-y-2 md:col-span-1">
-              <span className={`text-sm ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>Hudud</span>
+            <label className="space-y-1.5">
+              <span className="text-xs font-medium text-ink-secondary">Hudud</span>
               <input
-                className={compact ? 'native-input' : 'input-field'}
+                className="input-field"
                 value={profileForm.region}
-                onChange={(event) =>
-                  setProfileForm((current) => ({ ...current, region: event.target.value }))
-                }
+                onChange={(event) => setProfileForm((current) => ({ ...current, region: event.target.value }))}
               />
             </label>
-            <label className="space-y-2 md:col-span-2">
-              <span className={`text-sm ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>Xo'jalik nomi</span>
+            <label className="space-y-1.5 md:col-span-2">
+              <span className="text-xs font-medium text-ink-secondary">Xo'jalik nomi</span>
               <input
-                className={compact ? 'native-input' : 'input-field'}
+                className="input-field"
                 value={profileForm.farmName}
-                onChange={(event) =>
-                  setProfileForm((current) => ({ ...current, farmName: event.target.value }))
-                }
+                onChange={(event) => setProfileForm((current) => ({ ...current, farmName: event.target.value }))}
               />
             </label>
 
-            {error ? (
-              <div className="rounded-3xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-100 md:col-span-2">
-                {error}
-              </div>
+            {profileFeedback.error ? (
+              <div className="alert-error md:col-span-2">{profileFeedback.error}</div>
             ) : null}
-
-            {message ? (
-              <div className="rounded-3xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100 md:col-span-2">
-                {message}
-              </div>
+            {profileFeedback.message ? (
+              <div className="alert-success md:col-span-2">{profileFeedback.message}</div>
             ) : null}
 
             <div className="md:col-span-2">
-              <button type="submit" disabled={savingProfile} className={compact ? 'native-primary-button w-full' : 'button-primary w-full justify-center sm:w-auto'}>
+              <button type="submit" disabled={savingProfile} className="button-accent w-full sm:w-auto">
                 {savingProfile ? (
                   <>
                     <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -194,7 +176,7 @@ export function AccountPage() {
                 ) : (
                   <>
                     <Save className="h-4 w-4" />
-                    Profilni saqlash
+                    Saqlash
                   </>
                 )}
               </button>
@@ -202,55 +184,55 @@ export function AccountPage() {
           </form>
         </div>
 
-        <div className={compact ? 'native-card p-5' : 'glass-panel p-6 sm:p-8'}>
-          <div className="flex items-start gap-4">
-            <div className="rounded-3xl bg-cyan-300/10 p-3">
-              <KeyRound className="h-6 w-6 text-cyan-200" />
+        <div className="card p-5 sm:p-7">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-stone text-accent">
+              <KeyRound className="h-5 w-5" />
             </div>
             <div>
-              <h2 className={`font-display ${compact ? 'text-2xl text-[#22311c]' : 'text-3xl text-white'}`}>
-                Parolni almashtirish
-              </h2>
-              <p className={`mt-3 text-sm leading-7 ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>
-                Xavfsizlik uchun joriy parolni kiriting va yangisini belgilang.
+              <h2 className="font-display text-lg font-semibold text-ink">Parolni almashtirish</h2>
+              <p className="mt-1 text-sm text-ink-secondary">
+                Joriy parolni tasdiqlang va yangi parol belgilang.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handlePasswordSave} className="mt-8 grid gap-4 md:grid-cols-2">
-            <label className="space-y-2">
-              <span className={`text-sm ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>Joriy parol</span>
+          <form onSubmit={handlePasswordSave} className="mt-6 grid gap-4 md:grid-cols-2">
+            <label className="space-y-1.5">
+              <span className="text-xs font-medium text-ink-secondary">Joriy parol</span>
               <input
-                className={compact ? 'native-input' : 'input-field'}
+                className="input-field"
                 type="password"
                 value={passwordForm.currentPassword}
                 onChange={(event) =>
-                  setPasswordForm((current) => ({
-                    ...current,
-                    currentPassword: event.target.value,
-                  }))
+                  setPasswordForm((current) => ({ ...current, currentPassword: event.target.value }))
                 }
                 required
               />
             </label>
-            <label className="space-y-2">
-              <span className={`text-sm ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>Yangi parol</span>
+            <label className="space-y-1.5">
+              <span className="text-xs font-medium text-ink-secondary">Yangi parol</span>
               <input
-                className={compact ? 'native-input' : 'input-field'}
+                className="input-field"
                 type="password"
                 value={passwordForm.nextPassword}
                 onChange={(event) =>
-                  setPasswordForm((current) => ({
-                    ...current,
-                    nextPassword: event.target.value,
-                  }))
+                  setPasswordForm((current) => ({ ...current, nextPassword: event.target.value }))
                 }
                 required
                 minLength={6}
               />
             </label>
+
+            {passwordFeedback.error ? (
+              <div className="alert-error md:col-span-2">{passwordFeedback.error}</div>
+            ) : null}
+            {passwordFeedback.message ? (
+              <div className="alert-success md:col-span-2">{passwordFeedback.message}</div>
+            ) : null}
+
             <div className="md:col-span-2">
-              <button type="submit" disabled={savingPassword} className={compact ? 'native-primary-button w-full' : 'button-primary w-full justify-center sm:w-auto'}>
+              <button type="submit" disabled={savingPassword} className="button-primary w-full sm:w-auto">
                 {savingPassword ? (
                   <>
                     <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -268,64 +250,60 @@ export function AccountPage() {
         </div>
       </section>
 
-      <section className="space-y-6">
-        <div className={compact ? 'native-card p-5' : 'glass-panel p-6 sm:p-8'}>
-          <p className={`text-sm uppercase tracking-[0.24em] ${compact ? 'text-[#7f8f73]' : 'text-slate-400'}`}>Shaxsiy statistika</p>
-          <h2 className={`mt-3 font-display ${compact ? 'text-2xl text-[#22311c]' : 'text-3xl text-white'}`}>
-            Faollik ko'rsatkichlari
-          </h2>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <div className={compact ? 'native-muted-card p-4' : 'rounded-[1.5rem] border border-white/10 bg-white/5 p-4'}>
-              <p className={`text-sm ${compact ? 'text-[#7f8f73]' : 'text-slate-400'}`}>Jami scan</p>
-              <p className={`mt-2 font-display text-4xl ${compact ? 'text-[#22311c]' : 'text-white'}`}>{stats?.totals?.totalScans ?? 0}</p>
+      <section className="space-y-5">
+        <div className="card p-5 sm:p-7">
+          <p className="label-eyebrow">Statistika</p>
+          <h2 className="mt-1.5 font-display text-lg font-semibold text-ink">Shaxsiy ko'rsatkichlar</h2>
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-line bg-paper p-4">
+              <p className="text-xs font-medium text-ink-muted">Jami scan</p>
+              <p className="mt-1.5 font-display text-3xl font-bold tabular-nums text-ink">
+                {stats?.totals?.totalScans ?? 0}
+              </p>
             </div>
-            <div className={compact ? 'native-muted-card p-4' : 'rounded-[1.5rem] border border-white/10 bg-white/5 p-4'}>
-              <p className={`text-sm ${compact ? 'text-[#7f8f73]' : 'text-slate-400'}`}>O'rtacha ishonch</p>
-              <p className={`mt-2 font-display text-4xl ${compact ? 'text-[#22311c]' : 'text-white'}`}>{stats?.totals?.avgConfidence ?? 0}%</p>
+            <div className="rounded-xl border border-line bg-paper p-4">
+              <p className="text-xs font-medium text-ink-muted">O'rtacha ishonch</p>
+              <p className="mt-1.5 font-display text-3xl font-bold tabular-nums text-ink">
+                {stats?.totals?.avgConfidence ?? 0}%
+              </p>
             </div>
           </div>
-          <div className="mt-6 space-y-3">
-            {(stats?.topDiseases ?? []).map((item) => (
-              <div
-                key={item.name}
-                className={compact ? 'native-muted-card flex items-center justify-between px-4 py-3' : 'flex items-center justify-between rounded-[1.5rem] border border-white/10 bg-white/5 px-4 py-3'}
-              >
-                <span className={`text-sm ${compact ? 'text-[#22311c]' : 'text-slate-200'}`}>{item.name}</span>
-                <span className={`text-sm ${compact ? 'text-[#7f8f73]' : 'text-slate-400'}`}>{item.count} ta</span>
-              </div>
-            ))}
+          <div className="mt-4 space-y-2">
+            {(stats?.topDiseases ?? []).length ? (
+              stats.topDiseases.map((item) => (
+                <div
+                  key={item.name}
+                  className="flex items-center justify-between rounded-xl border border-line bg-paper px-4 py-2.5 text-sm"
+                >
+                  <span className="font-medium text-ink">{item.name}</span>
+                  <span className="tabular-nums text-ink-muted">{item.count} ta</span>
+                </div>
+              ))
+            ) : (
+              <p className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-xs text-ink-muted">
+                Hozircha scan statistikasi mavjud emas.
+              </p>
+            )}
           </div>
         </div>
 
-        <div className={compact ? 'native-card border border-rose-200 p-5' : 'glass-panel border border-rose-400/20 p-6 sm:p-8'}>
-          <div className="flex items-start gap-4">
-            <div className="rounded-3xl bg-rose-400/10 p-3">
-              <AlertTriangle className="h-6 w-6 text-rose-200" />
+        <div className="card border-[#EAC9C9] p-5 sm:p-7">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#EAC9C9] bg-[#FBEFEF] text-[#A62C2B]">
+              <AlertTriangle className="h-5 w-5" />
             </div>
             <div>
-              <h2 className={`font-display ${compact ? 'text-2xl text-[#22311c]' : 'text-3xl text-white'}`}>
-                Accountni o'chirish
-              </h2>
-              <p className={`mt-3 text-sm leading-7 ${compact ? 'text-[#58684d]' : 'text-slate-300'}`}>
-                Bu amal ortga qaytmaydi. Hisob, scan tarixi va bog'liq ma'lumotlar o'chiriladi.
+              <h2 className="font-display text-lg font-semibold text-ink">Hisobni o'chirish</h2>
+              <p className="mt-1.5 text-sm leading-6 text-ink-secondary">
+                Hisob, barcha scanlar va shaxsiy ma'lumotlar butunlay o'chiriladi.
               </p>
               <button
                 type="button"
-                onClick={handleDeleteAccount}
-                disabled={deleting}
-                className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full border border-rose-400/30 bg-rose-400/10 px-5 py-3 text-sm font-medium text-rose-100 transition hover:bg-rose-400/15 sm:w-auto"
+                onClick={() => setConfirmOpen(true)}
+                className="button-danger mt-4 w-full sm:w-auto"
               >
-                {deleting ? (
-                  <>
-                    <LoaderCircle className="h-4 w-4 animate-spin" />
-                    O'chirilmoqda...
-                  </>
-                ) : (
-                  <>
-                    <Trash2 className="h-4 w-4" />
-                    Accountni o'chirish
-                  </>
-                )}
+                <Trash2 className="h-4 w-4" />
+                Hisobni o'chirish
               </button>
             </div>
           </div>

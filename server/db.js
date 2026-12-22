@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import { randomUUID } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { newDb } from 'pg-mem'
@@ -17,6 +18,9 @@ let databaseConnectionError = null
 function createRemotePool(connectionString) {
   return new Pool({
     connectionString,
+    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 30000,
+    max: 10,
     ssl: {
       rejectUnauthorized: false,
     },
@@ -158,7 +162,14 @@ export function mapScanRow(row) {
 }
 
 export async function ensureDatabaseSetup() {
-  await query('create extension if not exists pgcrypto')
+  try {
+    await query('create extension if not exists pgcrypto')
+  } catch (extensionError) {
+    console.warn(
+      'pgcrypto extension yaratib bo‘lmadi (mavjud bo‘lishi yoki ruxsat cheklangan bo‘lishi mumkin):',
+      extensionError instanceof Error ? extensionError.message : String(extensionError),
+    )
+  }
 
   await query(`
     create table if not exists app_users (
@@ -298,9 +309,8 @@ export async function ensureDatabaseSetup() {
     [adminEmail],
   )
 
-  const passwordHash = await bcrypt.hash(adminPassword, 12)
-
   if (!existingAdmin.rowCount) {
+    const passwordHash = await bcrypt.hash(adminPassword, 12)
     await query(
       `
         insert into app_users (id, full_name, email, password_hash, role, status)
@@ -320,6 +330,7 @@ export async function ensureDatabaseSetup() {
     !passwordMatches
 
   if (shouldSyncAdmin) {
+    const passwordHash = passwordMatches ? row.password_hash : await bcrypt.hash(adminPassword, 12)
     await query(
       `
         update app_users

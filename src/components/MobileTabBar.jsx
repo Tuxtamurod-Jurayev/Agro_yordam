@@ -18,8 +18,8 @@ export function MobileTabBar() {
       ]
 
   return (
-    <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[#dce7d2] bg-[#eef3e2]/94 px-4 pb-4 pt-3 backdrop-blur-2xl">
-      <nav className="mx-auto flex max-w-md items-end justify-around rounded-[2rem] border border-[#dde8d3] bg-white/90 px-3 py-2 shadow-[0_18px_38px_rgba(71,95,39,0.14)]">
+    <div className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-4 pb-3 pt-2 backdrop-blur-md">
+      <nav className="mx-auto flex max-w-md items-center justify-around gap-1">
         {navItems.map((item) => {
           const Icon = item.icon
 
@@ -28,18 +28,18 @@ export function MobileTabBar() {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `flex min-w-16 flex-col items-center gap-1 rounded-[1.4rem] px-3 py-2 text-[11px] transition ${
+                `flex min-w-16 flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] font-medium transition ${
                   item.primary
                     ? isActive
-                      ? 'bg-[linear-gradient(90deg,#3f7c52,#88b24a)] text-white shadow-[0_12px_24px_rgba(86,126,50,0.25)]'
-                      : 'bg-[#edf5df] text-[#567638]'
+                      ? 'bg-accent text-white'
+                      : 'bg-ink text-white'
                     : isActive
-                      ? 'bg-[#f3f7eb] text-[#22341d]'
-                      : 'text-[#81907a]'
+                      ? 'bg-stone text-ink'
+                      : 'text-ink-muted hover:text-ink'
                 }`
               }
             >
-              <Icon className={item.primary ? 'h-5 w-5' : 'h-4 w-4'} />
+              <Icon className="h-4 w-4" />
               <span>{item.label}</span>
             </NavLink>
           )

@@ -177,6 +177,14 @@ export async function createScan(token, payload) {
   return data
 }
 
+export async function deleteScan(token, scanId) {
+  const { data } = await api.delete(`/api/scans/${scanId}`, {
+    headers: getAuthHeaders(token),
+  })
+
+  return data
+}
+
 export async function getAnalytics(token) {
   const { data } = await api.get('/api/analytics', {
     headers: getAuthHeaders(token),
@@ -186,6 +194,8 @@ export async function getAnalytics(token) {
 }
 
 export async function getHealth() {
-  const { data } = await api.get('/api/health')
+  const { data } = await api.get('/api/health', {
+    timeout: 10000,
+  })
   return data
 }

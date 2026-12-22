@@ -1,10 +1,9 @@
 import {
   LayoutDashboard,
-  Leaf,
   LogOut,
   Menu,
   ScanLine,
-  Settings2,
+  Sprout,
   UserRound,
   Users,
   X,
@@ -22,19 +21,20 @@ export function Navbar() {
   const isAdmin = user?.role === 'admin'
   const showAdminNavigation = isAdmin && !isNativeApp
   const brandTarget = showAdminNavigation ? '/dashboard' : '/'
+
   const navLinks = showAdminNavigation
     ? [
-        { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, tone: 'admin' },
+        { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { to: '/scan', label: 'Skaner', icon: ScanLine },
         { to: '/history', label: 'Tarix', icon: ScanLine },
-        { to: '/account', label: 'Account', icon: UserRound },
-        { to: '/admin/users', label: 'Userlar', icon: Users, tone: 'users' },
+        { to: '/admin/users', label: 'Userlar', icon: Users },
+        { to: '/account', label: 'Profil', icon: UserRound },
       ]
     : [
-        { to: '/', label: 'Bosh sahifa', icon: Leaf },
+        { to: '/', label: 'Bosh sahifa', icon: Sprout },
         { to: '/scan', label: 'Skaner', icon: ScanLine },
         { to: '/history', label: 'Tarix', icon: ScanLine },
-        { to: '/account', label: 'Account', icon: UserRound },
+        { to: '/account', label: 'Profil', icon: UserRound },
       ]
 
   async function handleSignOut() {
@@ -44,16 +44,16 @@ export function Navbar() {
   }
 
   return (
-    <header className="safe-top sticky top-0 z-30 border-b border-white/10 bg-slate-950/70 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-        <NavLink to={brandTarget} className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-400/15 ring-1 ring-emerald-300/25">
-            <Leaf className="h-5 w-5 text-emerald-300" />
+    <header className="safe-top sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+        <NavLink to={brandTarget} className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white">
+            <Sprout className="h-4 w-4" />
           </div>
-          <div>
-            <p className="font-display text-lg font-semibold text-white">Agro Yordam</p>
-            <p className="text-xs uppercase tracking-[0.24em] text-slate-400">
-              Smart Agriculture
+          <div className="leading-tight">
+            <p className="font-display text-sm font-bold tracking-tight text-ink">Agro Yordam</p>
+            <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-ink-muted">
+              Plant Diagnostics
             </p>
           </div>
         </NavLink>
@@ -61,30 +61,23 @@ export function Navbar() {
         <button
           type="button"
           onClick={() => setOpen((current) => !current)}
-          className="inline-flex rounded-2xl border border-white/10 p-3 text-slate-100 md:hidden"
+          aria-label={open ? 'Menyuni yopish' : 'Menyuni ochish'}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-ink md:hidden"
         >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
         </button>
 
-        <div className="hidden items-center gap-3 md:flex">
-          <nav className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 p-2">
+        <div className="hidden items-center gap-4 md:flex">
+          <nav className="flex items-center gap-1 rounded-xl border border-line bg-stone p-1">
             {navLinks.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
                 className={({ isActive }) =>
-                  `rounded-full px-4 py-2 text-sm transition ${
+                  `rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
                     isActive
-                      ? link.tone === 'admin'
-                        ? 'bg-emerald-300 text-slate-950'
-                        : link.tone === 'users'
-                          ? 'bg-cyan-300 text-slate-950'
-                          : 'bg-white text-slate-950'
-                      : link.tone === 'admin'
-                        ? 'text-emerald-200 hover:bg-emerald-300/15'
-                        : link.tone === 'users'
-                          ? 'text-cyan-200 hover:bg-cyan-300/15'
-                          : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                      ? 'bg-surface text-ink shadow-subtle'
+                      : 'text-ink-secondary hover:text-ink'
                   }`
                 }
               >
@@ -93,23 +86,30 @@ export function Navbar() {
             ))}
           </nav>
 
+          <div className="h-6 w-px bg-line" />
+
           {user ? (
-            <>
-              <div className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-right">
-                <p className="text-sm font-semibold text-white">{user.name}</p>
-                <p className="text-xs text-slate-400">{roleLabel(user.role)}</p>
+            <div className="flex items-center gap-2.5">
+              <div className="text-right leading-tight">
+                <p className="text-sm font-medium text-ink">{user.name}</p>
+                <p className="text-[11px] text-ink-muted">{roleLabel(user.role)}</p>
               </div>
-              <button type="button" onClick={handleSignOut} className="button-ghost">
-                <LogOut className="h-4 w-4" />
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="button-secondary px-3 py-2 text-xs"
+                title="Chiqish"
+              >
+                <LogOut className="h-3.5 w-3.5" />
                 Chiqish
               </button>
-            </>
+            </div>
           ) : (
             <div className="flex items-center gap-2">
-              <NavLink to="/auth" className="button-ghost">
+              <NavLink to="/auth" className="button-secondary py-2">
                 Kirish
               </NavLink>
-              <NavLink to="/scan" className="button-primary">
+              <NavLink to="/scan" className="button-primary py-2">
                 <ScanLine className="h-4 w-4" />
                 Skan qilish
               </NavLink>
@@ -119,43 +119,44 @@ export function Navbar() {
       </div>
 
       {open ? (
-        <div className="border-t border-white/10 px-4 pb-4 pt-2 md:hidden">
-          <div className="glass-panel space-y-3 p-4">
-            <nav className="grid gap-2">
-              {navLinks.map((link) => (
-                <NavLink
-                  key={link.to}
-                  to={link.to}
-                  onClick={() => setOpen(false)}
-                  className={`rounded-2xl px-4 py-3 text-sm transition ${
-                    link.tone === 'admin'
-                      ? 'text-emerald-200 hover:bg-emerald-300/10'
-                      : link.tone === 'users'
-                        ? 'text-cyan-200 hover:bg-cyan-300/10'
-                        : 'text-slate-200 hover:bg-white/10'
-                  }`}
-                >
-                  {link.label}
-                </NavLink>
-              ))}
-            </nav>
+        <div className="border-t border-line bg-surface px-4 pb-4 pt-3 md:hidden">
+          <nav className="grid gap-1">
+            {navLinks.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                onClick={() => setOpen(false)}
+                className={({ isActive }) =>
+                  `rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                    isActive ? 'bg-accent-soft text-accent' : 'text-ink-secondary hover:bg-stone hover:text-ink'
+                  }`
+                }
+              >
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
 
+          <div className="mt-3 border-t border-line pt-3">
             {user ? (
-              <div className="space-y-3 border-t border-white/10 pt-3">
-                <div className="rounded-2xl bg-white/5 px-4 py-3">
-                  <p className="font-medium text-white">{user.name}</p>
-                  <p className="text-sm text-slate-400">{roleLabel(user.role)}</p>
+              <div className="space-y-2.5">
+                <div className="rounded-xl bg-stone px-3.5 py-2.5">
+                  <p className="text-sm font-medium text-ink">{user.name}</p>
+                  <p className="text-xs text-ink-muted">{roleLabel(user.role)}</p>
                 </div>
-                <button type="button" onClick={handleSignOut} className="button-ghost w-full">
+                <button type="button" onClick={handleSignOut} className="button-secondary w-full">
                   <LogOut className="h-4 w-4" />
                   Chiqish
                 </button>
               </div>
             ) : (
-              <div className="grid gap-2 border-t border-white/10 pt-3">
-                <NavLink to="/auth" onClick={() => setOpen(false)} className="button-ghost">
-                  <Settings2 className="h-4 w-4" />
+              <div className="grid gap-2">
+                <NavLink to="/auth" onClick={() => setOpen(false)} className="button-secondary w-full">
                   Kirish / Ro'yxatdan o'tish
+                </NavLink>
+                <NavLink to="/scan" onClick={() => setOpen(false)} className="button-primary w-full">
+                  <ScanLine className="h-4 w-4" />
+                  Skan qilish
                 </NavLink>
               </div>
             )}
